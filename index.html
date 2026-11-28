@@ -1,0 +1,250 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Câte soluții are f(x) = m</title>
+<style>
+:root{--paper:#f6f4ef;--card:#fff;--ink:#1d2430;--muted:#5d6675;--grid:#dcd8cd;--curve:#1f4fa3;--line:#d9531e;--hit:#17803d;--band:rgba(31,79,163,.10);--font-body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;--font-num:"IBM Plex Mono",ui-monospace,Menlo,monospace}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--paper:#14171d;--card:#1c212a;--ink:#e8ebf0;--muted:#98a2b3;--grid:#343b47;--curve:#7fa8f5;--line:#ff8a5c;--hit:#5fd48a;--band:rgba(127,168,245,.14);color-scheme:dark}}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--paper);color:var(--ink);font-family:var(--font-body);line-height:1.45}
+.wrap{max-width:1080px;margin:0 auto;padding:20px 16px 40px}
+h1{font-size:1.5rem;margin:0 0 4px;text-wrap:balance}
+.sub{color:var(--muted);margin:0 0 18px;max-width:68ch}
+.tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.tabs button{font:inherit;font-family:var(--font-num);font-size:.95rem;padding:7px 12px;border:1px solid var(--grid);background:var(--card);color:var(--ink);border-radius:6px;cursor:pointer}
+.tabs button[aria-pressed="true"]{background:var(--curve);border-color:var(--curve);color:var(--paper)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--line);outline-offset:2px}
+.grid{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:16px;align-items:start}
+@media (max-width:820px){.grid{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--card);border:1px solid var(--grid);border-radius:8px;padding:14px}
+svg{display:block;width:100%;height:auto}
+.ctl{margin-top:12px;display:grid;gap:8px}
+.ctl label{font-family:var(--font-num);font-size:1rem;display:flex;justify-content:space-between}
+input[type=range]{width:100%;accent-color:var(--line)}
+.snaps{display:flex;flex-wrap:wrap;gap:8px}
+.snaps button{font:inherit;font-size:.85rem;padding:5px 10px;border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:6px;cursor:pointer}
+.big{display:flex;align-items:baseline;gap:10px;margin-bottom:4px}
+.big .n{font-family:var(--font-num);font-size:3rem;line-height:1;color:var(--hit)}
+.big .t{font-size:1.05rem}
+.roots{font-family:var(--font-num);font-size:.9rem;color:var(--muted);min-height:1.4em;margin:0 0 14px}
+h2{font-size:.95rem;margin:16px 0 8px}
+.reg{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.reg li{display:flex;justify-content:space-between;gap:10px;padding:6px 9px;border-radius:6px;border:1px solid transparent;font-family:var(--font-num);font-size:.88rem}
+.reg li.on{border-color:var(--hit);background:var(--band)}
+.tblw{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.88rem}
+th,td{border:1px solid var(--grid);padding:6px 8px;text-align:center;font-family:var(--font-num)}
+th{font-weight:500;color:var(--muted)}
+td.on{background:var(--band);box-shadow:inset 0 0 0 2px var(--curve)}
+.use{font-size:.95rem;margin:0;max-width:60ch}
+.note{color:var(--muted);font-size:.85rem;margin-top:10px}
+.tick{fill:var(--muted);font-family:var(--font-num);font-size:11px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Câte soluții are f(x) = m?</h1>
+<p class="sub">Mută dreapta y = m și numără intersecțiile cu graficul. Intervalele de monotonie pe care ecuația are soluție se colorează în grafic și în tabelul de variație.</p>
+<div class="tabs" id="tabs" role="group" aria-label="Alege funcția"></div>
+<div class="grid">
+<div class="card">
+<svg id="plot" viewBox="0 0 700 460" role="img" aria-label="Graficul funcției și dreapta y = m"></svg>
+<div class="ctl">
+<label for="m"><span>m</span><span id="mval">0</span></label>
+<input type="range" id="m" step="0.01">
+<div class="snaps" id="snaps"></div>
+</div>
+</div>
+<div class="card">
+<div class="big"><span class="n" id="n">0</span><span class="t" id="nt">soluții reale</span></div>
+<p class="roots" id="roots"></p>
+<h2>La ce folosește</h2>
+<p class="use" id="use"></p>
+<h2>Discuție după m</h2>
+<ul class="reg" id="reg"></ul>
+<h2>Tabelul de variație</h2>
+<div class="tblw"><table id="tbl"></table></div>
+<p class="note">Pe fiecare interval de monotonie funcția este continuă și strict monotonă, deci ia fiecare valoare cel mult o dată (Teorema 13). Numărul de soluții este numărul de intervale a căror imagine conține pe m.</p>
+</div>
+</div>
+</div>
+<script>
+"use strict";
+var INF=Infinity,E=1e-9;
+var FUNCS=[
+{name:"x³ − 3x + 1",use:"Funcțiile de gradul 3 apar în optimizare (volum, cost). Extremele locale arată unde se oprește creșterea și unde începe scăderea. Parametrul m arată câte soluții are problema pentru fiecare valoare impusă.",f:function(x){return x*x*x-3*x+1;},
+xr:[-2.6,2.6],yr:[-4,6],asX:[],asY:[],mstep:0.05,
+pieces:[
+{a:-INF,b:-1,aOpen:true,bOpen:false,inc:true,ya:-INF,yb:3,xl:"(−∞, −1]",fp:"+",fd:"↗ de la −∞ la 3"},
+{a:-1,b:1,aOpen:false,bOpen:false,inc:false,ya:3,yb:-1,xl:"[−1, 1]",fp:"−",fd:"↘ de la 3 la −1"},
+{a:1,b:INF,aOpen:false,bOpen:true,inc:true,ya:-1,yb:INF,xl:"[1, ∞)",fp:"+",fd:"↗ de la −1 la +∞"}],
+snaps:[{m:-1,t:"m = −1 (minim local)"},{m:3,t:"m = 3 (maxim local)"}],
+reg:[
+{t:"m < −1",n:1,ok:function(m){return m<-1-E;}},
+{t:"m = −1",n:2,ok:function(m){return Math.abs(m+1)<=E;}},
+{t:"−1 < m < 3",n:3,ok:function(m){return m>-1+E&&m<3-E;}},
+{t:"m = 3",n:2,ok:function(m){return Math.abs(m-3)<=E;}},
+{t:"m > 3",n:1,ok:function(m){return m>3+E;}}]},
+{name:"(x² + 1)/(x² − 1)",use:"Forma k/V descrie legea lui Boyle: presiunea unui gaz crește fără limită când volumul tinde la 0. Asimptotele arată ce valori nu se ating niciodată.",f:function(x){return (x*x+1)/(x*x-1);},
+xr:[-4,4],yr:[-6,6],asX:[-1,1],asY:[1],mstep:0.05,
+pieces:[
+{a:-INF,b:-1,aOpen:true,bOpen:true,inc:true,ya:1,yb:INF,xl:"(−∞, −1)",fp:"+",fd:"↗ de la 1 la +∞"},
+{a:-1,b:0,aOpen:true,bOpen:false,inc:true,ya:-INF,yb:-1,xl:"(−1, 0]",fp:"+",fd:"↗ de la −∞ la −1"},
+{a:0,b:1,aOpen:false,bOpen:true,inc:false,ya:-1,yb:-INF,xl:"[0, 1)",fp:"−",fd:"↘ de la −1 la −∞"},
+{a:1,b:INF,aOpen:true,bOpen:true,inc:false,ya:INF,yb:1,xl:"(1, ∞)",fp:"−",fd:"↘ de la +∞ la 1"}],
+snaps:[{m:-1,t:"m = −1 (maxim local)"},{m:1,t:"m = 1 (asimptota orizontală)"}],
+reg:[
+{t:"m < −1",n:2,ok:function(m){return m<-1-E;}},
+{t:"m = −1",n:1,ok:function(m){return Math.abs(m+1)<=E;}},
+{t:"−1 < m ≤ 1",n:0,ok:function(m){return m>-1+E&&m<=1+E;}},
+{t:"m > 1",n:2,ok:function(m){return m>1+E;}}]},
+{name:"x·e^(−x)",use:"Un răspuns care crește până la un vârf și apoi scade, de exemplu concentrația unui medicament în sânge după administrare (model simplificat). Maximul este momentul de vârf.",f:function(x){return x*Math.exp(-x);},
+xr:[-2,7],yr:[-1,0.6],asX:[],asY:[0],mstep:0.01,
+pieces:[
+{a:-INF,b:1,aOpen:true,bOpen:false,inc:true,ya:-INF,yb:1/Math.E,xl:"(−∞, 1]",fp:"+",fd:"↗ de la −∞ la 1/e"},
+{a:1,b:INF,aOpen:false,bOpen:true,inc:false,ya:1/Math.E,yb:0,xl:"[1, ∞)",fp:"−",fd:"↘ de la 1/e la 0"}],
+snaps:[{m:1/Math.E,t:"m = 1/e (maxim)"},{m:0,t:"m = 0"}],
+reg:[
+{t:"m > 1/e",n:0,ok:function(m){return m>1/Math.E+E;}},
+{t:"m = 1/e",n:1,ok:function(m){return Math.abs(m-1/Math.E)<=E;}},
+{t:"0 < m < 1/e",n:2,ok:function(m){return m>E&&m<1/Math.E-E;}},
+{t:"m ≤ 0",n:1,ok:function(m){return m<=E;}}]},
+{name:"(eˣ − 1)/(eˣ + 1)",use:"Fenomene cu saturare: creșterea se apropie de un plafon fără să-l atingă. Asimptotele y = ±1 sunt plafonul.",f:function(x){return Math.tanh(x/2);},
+xr:[-6,6],yr:[-1.6,1.6],asX:[],asY:[-1,1],mstep:0.01,
+pieces:[
+{a:-INF,b:INF,aOpen:true,bOpen:true,inc:true,ya:-1,yb:1,xl:"(−∞, ∞)",fp:"+",fd:"↗ de la −1 la 1"}],
+snaps:[{m:-1,t:"m = −1"},{m:1,t:"m = 1"}],
+reg:[
+{t:"|m| < 1",n:1,ok:function(m){return Math.abs(m)<1-E;}},
+{t:"|m| ≥ 1",n:0,ok:function(m){return Math.abs(m)>=1-E;}}]}
+];
+var cur=0,mval=0;
+var W=700,H=460,PL=44,PR=14,PT=14,PB=30;
+var NS="http://www.w3.org/2000/svg";
+function inImg(p,m){
+var lo=p.inc?p.ya:p.yb,hi=p.inc?p.yb:p.ya;
+var loOpen=p.inc?p.aOpen:p.bOpen,hiOpen=p.inc?p.bOpen:p.aOpen;
+var okLo=loOpen?m>lo+E:m>=lo-E;
+var okHi=hiOpen?m<hi-E:m<=hi+E;
+return okLo&&okHi;}
+function solveRoots(F,m){
+var out=[],R=1e4;
+F.pieces.forEach(function(p){
+if(!inImg(p,m))return;
+var a=isFinite(p.a)?p.a:-R,b=isFinite(p.b)?p.b:R;
+if(p.aOpen&&isFinite(p.a))a=p.a+1e-9;
+if(p.bOpen&&isFinite(p.b))b=p.b-1e-9;
+var g=function(x){return F.f(x)-m;};
+var ga=g(a),gb=g(b),x;
+if(Math.abs(ga)<1e-9)x=a;
+else if(Math.abs(gb)<1e-9)x=b;
+else if(ga*gb<0){
+var lo=a,hi=b;
+for(var i=0;i<200;i++){var mid=(lo+hi)/2,gm=g(mid);if((gm<0)===(ga<0))lo=mid;else hi=mid;}
+x=(lo+hi)/2;
+}else return;
+for(var k=0;k<out.length;k++)if(Math.abs(out[k]-x)<1e-6)return;
+out.push(x);
+});
+return out.sort(function(u,v){return u-v;});}
+function fmt(v){return (Math.abs(v)<5e-3?0:v).toFixed(2).replace(".",",");}
+function el(name,attrs,parent){
+var n=document.createElementNS(NS,name);
+for(var k in attrs)n.setAttribute(k,attrs[k]);
+if(parent)parent.appendChild(n);
+return n;}
+function niceStep(span){
+var raw=span/8,pow=Math.pow(10,Math.floor(Math.log10(raw))),f=raw/pow;
+return (f<1.5?1:f<3.5?2:f<7.5?5:10)*pow;}
+function fmtTick(v){return (Math.round(v*100)/100).toString().replace(".",",");}
+function draw(){
+var F=FUNCS[cur],svg=document.getElementById("plot");
+while(svg.firstChild)svg.removeChild(svg.firstChild);
+var x0=F.xr[0],x1=F.xr[1],y0=F.yr[0],y1=F.yr[1];
+var sx=function(x){return PL+(x-x0)/(x1-x0)*(W-PL-PR);};
+var sy=function(y){return H-PB-(y-y0)/(y1-y0)*(H-PT-PB);};
+var defs=el("defs",{},svg);
+var cp=el("clipPath",{id:"clip"},defs);
+el("rect",{x:PL,y:PT,width:W-PL-PR,height:H-PT-PB},cp);
+var tx=niceStep(x1-x0),ty=niceStep(y1-y0),v;
+for(v=Math.ceil(x0/tx)*tx;v<=x1+1e-9;v+=tx){
+el("line",{x1:sx(v),x2:sx(v),y1:PT,y2:H-PB,stroke:"var(--grid)","stroke-width":1},svg);
+var t=el("text",{x:sx(v),y:H-PB+16,"text-anchor":"middle","class":"tick"},svg);t.textContent=fmtTick(v);}
+for(v=Math.ceil(y0/ty)*ty;v<=y1+1e-9;v+=ty){
+el("line",{x1:PL,x2:W-PR,y1:sy(v),y2:sy(v),stroke:"var(--grid)","stroke-width":1},svg);
+var t2=el("text",{x:PL-6,y:sy(v)+4,"text-anchor":"end","class":"tick"},svg);t2.textContent=fmtTick(v);}
+if(y0<0&&y1>0)el("line",{x1:PL,x2:W-PR,y1:sy(0),y2:sy(0),stroke:"var(--muted)","stroke-width":1.4},svg);
+if(x0<0&&x1>0)el("line",{x1:sx(0),x2:sx(0),y1:PT,y2:H-PB,stroke:"var(--muted)","stroke-width":1.4},svg);
+var g=el("g",{"clip-path":"url(#clip)"},svg);
+F.pieces.forEach(function(p){
+if(!inImg(p,mval))return;
+var a=Math.max(isFinite(p.a)?p.a:x0,x0),b=Math.min(isFinite(p.b)?p.b:x1,x1);
+el("rect",{x:sx(a),y:PT,width:Math.max(0,sx(b)-sx(a)),height:H-PT-PB,fill:"var(--band)"},g);});
+F.asX.forEach(function(a){el("line",{x1:sx(a),x2:sx(a),y1:PT,y2:H-PB,stroke:"var(--muted)","stroke-dasharray":"5 4","stroke-width":1.2},g);});
+F.asY.forEach(function(a){el("line",{x1:PL,x2:W-PR,y1:sy(a),y2:sy(a),stroke:"var(--muted)","stroke-dasharray":"5 4","stroke-width":1.2},g);});
+F.pieces.forEach(function(p){
+var a=Math.max(isFinite(p.a)?p.a:x0,x0),b=Math.min(isFinite(p.b)?p.b:x1,x1);
+if(p.aOpen&&isFinite(p.a))a=Math.max(a,p.a+1e-4);
+if(p.bOpen&&isFinite(p.b))b=Math.min(b,p.b-1e-4);
+var d="",N=900;
+for(var i=0;i<=N;i++){
+var x=a+(b-a)*i/N,y=F.f(x);
+if(!isFinite(y))continue;
+d+=(d?"L":"M")+sx(x).toFixed(1)+" "+sy(Math.max(-1e4,Math.min(1e4,y))).toFixed(1);}
+el("path",{d:d,fill:"none",stroke:"var(--curve)","stroke-width":2.6,"stroke-linejoin":"round"},g);});
+if(mval>=y0&&mval<=y1){
+el("line",{x1:PL,x2:W-PR,y1:sy(mval),y2:sy(mval),stroke:"var(--line)","stroke-width":2},svg);
+var lab=el("text",{x:W-PR-4,y:sy(mval)-6,"text-anchor":"end",fill:"var(--line)","font-family":"IBM Plex Mono, monospace","font-size":13,"font-weight":500},svg);
+lab.textContent="y = "+fmt(mval);}
+var rs=solveRoots(F,mval);
+rs.forEach(function(r){
+if(r<x0||r>x1)return;
+el("line",{x1:sx(r),x2:sx(r),y1:sy(mval),y2:sy(0<y0?y0:(0>y1?y1:0)),stroke:"var(--hit)","stroke-dasharray":"3 3","stroke-width":1.2},svg);
+el("circle",{cx:sx(r),cy:sy(mval),r:6.5,fill:"var(--hit)",stroke:"var(--card)","stroke-width":2},svg);});
+report(F,rs);}
+function report(F,rs){
+document.getElementById("use").textContent=F.use;
+document.getElementById("mval").textContent=fmt(mval);
+document.getElementById("n").textContent=rs.length;
+document.getElementById("nt").textContent=rs.length===1?"soluție reală":"soluții reale";
+document.getElementById("roots").textContent=rs.length?"x ≈ "+rs.map(fmt).join(";  "):"dreapta nu taie graficul";
+var ul=document.getElementById("reg");ul.innerHTML="";
+F.reg.forEach(function(r){
+var li=document.createElement("li");if(r.ok(mval))li.className="on";
+li.innerHTML="<span>"+r.t+"</span><span>"+r.n+(r.n===1?" soluție":" soluții")+"</span>";
+ul.appendChild(li);});
+var tb=document.getElementById("tbl");tb.innerHTML="";
+var h1=tb.insertRow(),h2=tb.insertRow(),h3=tb.insertRow();
+var c=h1.insertCell();c.outerHTML="<th>x</th>";
+c=h2.insertCell();c.outerHTML="<th>f′</th>";
+c=h3.insertCell();c.outerHTML="<th>f</th>";
+F.pieces.forEach(function(p){
+var on=inImg(p,mval)?"on":"";
+[[h1,p.xl],[h2,p.fp],[h3,p.fd]].forEach(function(pr){var cell=pr[0].insertCell();cell.textContent=pr[1];cell.className=on;});});}
+function setFunc(i){
+cur=i;var F=FUNCS[i];
+var s=document.getElementById("m");
+s.min=F.yr[0];s.max=F.yr[1];s.step=F.mstep;
+mval=Math.round(((F.yr[0]+F.yr[1])/2+(i===2?0.1:0.8))/F.mstep)*F.mstep;
+s.value=mval;
+document.querySelectorAll("#tabs button").forEach(function(b,k){b.setAttribute("aria-pressed",k===i?"true":"false");});
+var sn=document.getElementById("snaps");sn.innerHTML="";
+F.snaps.forEach(function(o){
+var b=document.createElement("button");b.type="button";b.textContent=o.t;
+b.addEventListener("click",function(){mval=o.m;s.value=o.m;draw();});
+sn.appendChild(b);});
+draw();}
+(function init(){
+var tabs=document.getElementById("tabs");
+FUNCS.forEach(function(F,i){
+var b=document.createElement("button");b.type="button";b.textContent="f(x) = "+F.name;
+b.addEventListener("click",function(){setFunc(i);});
+tabs.appendChild(b);});
+document.getElementById("m").addEventListener("input",function(e){mval=parseFloat(e.target.value);draw();});
+setFunc(0);})();
+</script>
+</body>
+</html>
